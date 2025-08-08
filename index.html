@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Generador de DNI de Prueba con PDF417</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Librerías -->
+    <script src="https://cdn.jsdelivr.net/npm/bwip-js@3.0.4/dist/bwip-js-min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <!-- Fuentes -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;700&family=Roboto+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+        }
+    </style>
+</head>
+<body class="bg-gray-100 flex items-center justify-center min-h-screen p-4">
+    <div class="w-full max-w-5xl mx-auto bg-white rounded-2xl shadow-lg p-6 md:p-8">
+        <div class="text-center mb-6">
+            <h1 class="text-2xl md:text-3xl font-bold text-gray-800">Generador de Código PDF417</h1>
+            <p class="text-gray-500 mt-2">Ingresa los datos para generar un código de barras de prueba. El código se actualiza cada 10 segundos.</p>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+            <!-- Columna del Formulario -->
+            <div class="bg-gray-50 p-6 rounded-lg order-2 lg:order-1">
+                <h2 class="text-xl font-semibold mb-4 text-gray-700">Datos para el Código</h2>
+                <form id="dni-form" class="space-y-4">
+                    <div>
+                        <label for="apellidos" class="block text-sm font-medium text-gray-600">Apellidos</label>
+                        <input type="text" id="apellidos" class="mt-1 block w-full px-3 py-2 bg-white border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-indigo-500 focus:border-indigo-500">
+                    </div>
+                    <div>
+                        <label for="nombres" class="block text-sm font-medium text-gray-600">Nombres</label>
+                        <input type="text" id="nombres" class="mt-1 block w-full px-3 py-2 bg-white border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-indigo-500 focus:border-indigo-500">
+                    </div>
+                    <div>
+                        <label for="dni" class="block text-sm font-medium text-gray-600">Documento Nº</label>
+                        <input type="text" id="dni" class="mt-1 block w-full px-3 py-2 bg-white border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-indigo-500 focus:border-indigo-500">
+                    </div>
+                    <div>
+                        <label for="fecha-nac" class="block text-sm font-medium text-gray-600">Fecha de Nacimiento</label>
+                        <input type="text" id="fecha-nac" class="mt-1 block w-full px-3 py-2 bg-white border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-indigo-500 focus:border-indigo-500">
+                    </div>
+                     <div>
+                        <label for="sexo" class="block text-sm font-medium text-gray-600">Sexo</label>
+                        <select id="sexo" class="mt-1 block w-full px-3 py-2 bg-white border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-indigo-500 focus:border-indigo-500">
+                            <option value="F">Femenino</option>
+                            <option value="M">Masculino</option>
+                            <option value="X">X</option>
+                        </select>
+                    </div>
+                    <button type="submit" class="w-full bg-indigo-600 text-white font-bold py-2 px-4 rounded-md hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 transition-colors">
+                        Generar Manualmente
+                    </button>
+                </form>
+            </div>
+
+            <!-- Columna de la Vista Previa -->
+            <div class="flex flex-col items-center justify-center order-1 lg:order-2">
+                <h2 class="text-xl font-semibold mb-4 text-gray-700">Vista Previa del Código</h2>
+                <div id="barcode-container" class="w-full max-w-sm p-6 bg-white rounded-lg shadow-md flex items-center justify-center">
+                    <canvas id="pdf417-canvas"></canvas>
+                </div>
+                 <p class="text-xs text-gray-500 mt-4 text-center">Apuntá tu escáner al código para probar.</p>
+                 <button id="download-btn" class="mt-4 bg-green-600 text-white font-bold py-2 px-6 rounded-md hover:bg-green-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-green-500 transition-colors">
+                    Descargar como PNG
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            const form = document.getElementById('dni-form');
+            const downloadBtn = document.getElementById('download-btn');
+            const barcodeContainer = document.getElementById('barcode-container');
+            
+            const apellidosInput = document.getElementById('apellidos');
+            const nombresInput = document.getElementById('nombres');
+            const dniInput = document.getElementById('dni');
+            const fechaNacInput = document.getElementById('fecha-nac');
+            const sexoInput = document.getElementById('sexo');
+
+            const canvas = document.getElementById('pdf417-canvas');
+
+            function generarCodigo(e) {
+                if (e) e.preventDefault();
+
+                const barcodeData = [
+                    "000000000",
+                    apellidosInput.value.toUpperCase(),
+                    nombresInput.value.toUpperCase(),
+                    sexoInput.value,
+                    dniInput.value.replace(/\./g, ''),
+                    "A",
+                    fechaNacInput.value,
+                    "01/01/2023"
+                ].join('@');
+
+                try {
+                    bwipjs.toCanvas(canvas, {
+                        bcid: 'pdf417',
+                        text: barcodeData,
+                        scale: 2, // Escala aumentada para mayor tamaño
+                        height: 40, // Altura aumentada
+                        includetext: false,
+                        textxalign: 'center'
+                    });
+                } catch (err) {
+                    console.error(err);
+                }
+            }
+
+            function descargarImagen() {
+                html2canvas(barcodeContainer, {
+                    scale: 4,
+                    useCORS: true,
+                }).then(canvas => {
+                    const link = document.createElement('a');
+                    link.download = `codigo_prueba_${dniInput.value.replace(/\./g, '')}.png`;
+                    link.href = canvas.toDataURL('image/png');
+                    link.click();
+                });
+            }
+
+            const listaApellidos = ["GARCIA", "FERNANDEZ", "LOPEZ", "MARTINEZ", "GONZALEZ", "RODRIGUEZ", "PEREZ", "SANCHEZ", "ROMERO", "GOMEZ", "TORRES", "DIAZ"];
+            const listaNombresFemeninos = ["MARIA", "ANA", "CARMEN", "ISABEL", "LAURA", "SOFIA", "ELENA", "PAULA", "LUCIA", "MARTA", "VALENTINA", "CAMILA"];
+            const listaNombresMasculinos = ["JUAN", "MANUEL", "JOSE", "FRANCISCO", "ANTONIO", "DAVID", "JAVIER", "DANIEL", "CARLOS", "PABLO", "MATEO", "SANTIAGO"];
+
+            function obtenerElementoAleatorio(arr) {
+                return arr[Math.floor(Math.random() * arr.length)];
+            }
+
+            function generarDatosAleatorios() {
+                const sexo = Math.random() > 0.5 ? 'F' : 'M';
+                const nombres = sexo === 'F' ? obtenerElementoAleatorio(listaNombresFemeninos) : obtenerElementoAleatorio(listaNombresMasculinos);
+                const apellidos = `${obtenerElementoAleatorio(listaApellidos)} ${obtenerElementoAleatorio(listaApellidos)}`;
+                
+                const numeroDni = Math.floor(10000000 + Math.random() * 35000000);
+                const dni = String(numeroDni).replace(/(\d{2})(\d{3})(\d{3})/, '$1.$2.$3');
+
+                const anioActual = new Date().getFullYear();
+                const anioNacimiento = Math.floor(Math.random() * (anioActual - 18 - (anioActual - 70) + 1)) + (anioActual - 70);
+                const mesNacimiento = String(Math.floor(Math.random() * 12) + 1).padStart(2, '0');
+                const diaNacimiento = String(Math.floor(Math.random() * 28) + 1).padStart(2, '0');
+                const fechaNacimiento = `${diaNacimiento}/${mesNacimiento}/${anioNacimiento}`;
+
+                return { apellidos, nombres, sexo, dni, fechaNacimiento };
+            }
+
+            function actualizarFormularioYGenerarCodigo() {
+                const datos = generarDatosAleatorios();
+                
+                apellidosInput.value = datos.apellidos;
+                nombresInput.value = datos.nombres;
+                dniInput.value = datos.dni;
+                fechaNacInput.value = datos.fechaNacimiento;
+                sexoInput.value = datos.sexo;
+
+                generarCodigo();
+            }
+
+            form.addEventListener('submit', generarCodigo);
+            downloadBtn.addEventListener('click', descargarImagen);
+            
+            actualizarFormularioYGenerarCodigo();
+            setInterval(actualizarFormularioYGenerarCodigo, 10000);
+        });
+    </script>
+</body>
+</html>
